@@ -57,13 +57,9 @@ def _build_fastmcp_app():
         return None, None
 
     try:
-        app = ServerClass(
-            name="gdb-mcp",
-            version="0.1.0",
-            description="Lightweight GDB MCP server exposing a gdb-command tool",
-        )
+        app = ServerClass("gdb-mcp", instructions="Lightweight GDB MCP server exposing a gdb-command tool")
     except TypeError:
-        app = ServerClass("gdb-mcp", "0.1.0", "Lightweight GDB MCP server")
+        app = ServerClass("gdb-mcp")
 
     def _tool_impl(command: str) -> str:
         return _run_gdb_command(command)
