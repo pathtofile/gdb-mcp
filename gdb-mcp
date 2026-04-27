@@ -44,100 +44,27 @@ def _run_gdb_command(cmd: str) -> str:
 
 
 def _build_fastmcp_app():
-    """Construct and return a FastMCP server instance and SSE runner."""
+    """Construct and return a FastMCP server instance and Streamable HTTP runner."""
     try:
-        import fastmcp  # type: ignore
+        from fastmcp import FastMCP
     except Exception as e:
         gdb.write(f"[mcp] Failed to import fastmcp: {e}\n")
         return None, None
 
-    ServerClass = getattr(fastmcp, "FastMCP", None) or getattr(fastmcp, "Server", None)
-    if ServerClass is None:
-        gdb.write("[mcp] fastmcp does not expose FastMCP/Server class\n")
-        return None, None
+    app = FastMCP("gdb-mcp", instructions="Lightweight GDB MCP server exposing a gdb-command tool")
 
-    try:
-        app = ServerClass(
-            name="gdb-mcp",
-            version="0.1.0",
-            description="Lightweight GDB MCP server exposing a gdb-command tool",
-        )
-    except TypeError:
-        app = ServerClass("gdb-mcp", "0.1.0", "Lightweight GDB MCP server")
-
-    def _tool_impl(command: str) -> str:
+    @app.tool(name="gdb-command", description="Run a GDB command and return its output")
+    def gdb_command(command: str) -> str:
         return _run_gdb_command(command)
 
-    registered = False
-    tool_method = getattr(app, "tool", None)
-    if callable(tool_method):
-        try:
-            tool_method(name="gdb-command", description="Run a GDB command")(_tool_impl)
-            registered = True
-        except Exception:
-            try:
-                tool_method("gdb-command")(_tool_impl)
-                registered = True
-            except Exception:
-                pass
+    def run_http(host, port):
+        app.run(transport="http", host=host, port=port)
 
-    if not registered and hasattr(app, "register_tool"):
-        try:
-            app.register_tool(handler=_tool_impl, name="gdb-command", description="Run a GDB command")
-            registered = True
-        except Exception:
-            pass
-
-    if not registered and hasattr(app, "add_tool"):
-        try:
-            app.add_tool(handler=_tool_impl, name="gdb-command", description="Run a GDB command")
-            registered = True
-        except Exception:
-            pass
-
-    if not registered:
-        try:
-            module_tool = getattr(fastmcp, "tool", None)
-            if callable(module_tool):
-                decorated = module_tool(name="gdb-command", description="Run a GDB command")(_tool_impl)
-                if hasattr(app, "register_tool"):
-                    app.register_tool(decorated)
-                else:
-                    tools_attr = getattr(app, "tools", None)
-                    if isinstance(tools_attr, list):
-                        tools_attr.append(decorated)
-                registered = True
-        except Exception:
-            pass
-
-    if not registered:
-        gdb.write("[mcp] Unable to register gdb-command tool with fastmcp\n")
-        return None, None
-
-    run_sse = None
-    if hasattr(app, "run_sse"):
-        run_sse = lambda host, port: app.run_sse(host=host, port=port)
-    else:
-        sse_mod = getattr(fastmcp, "sse", None)
-        if sse_mod is not None and hasattr(sse_mod, "run"):
-            run_sse = lambda host, port: sse_mod.run(app, host=host, port=port)
-        elif hasattr(app, "run"):
-            def _runner(host, port):
-                try:
-                    app.run(host=host, port=port, transport="sse")
-                except TypeError:
-                    app.run(host=host, port=port)
-            run_sse = _runner
-
-    if run_sse is None:
-        gdb.write("[mcp] Could not locate an SSE runner in fastmcp\n")
-        return None, None
-
-    return app, run_sse
+    return app, run_http
 
 
 class McpServerCommand(gdb.Command):
-    """Start a FastMCP SSE server inside GDB.
+    """Start a FastMCP Streamable HTTP server inside GDB.
 
 Usage:
   mcp-server <host> <port>
@@ -172,7 +99,7 @@ Example:
             global _mcp_running
             _mcp_running = True
             try:
-                gdb.write(f"[mcp] Starting SSE server on {host}:{port}...\n")
+                gdb.write(f"[mcp] Starting HTTP server on {host}:{port}/mcp ...\n")
                 runner(host, port)
             except Exception:
                 traceback.print_exc()
@@ -180,7 +107,7 @@ Example:
                 _mcp_running = False
                 gdb.write("[mcp] Server stopped\n")
 
-        _mcp_thread = threading.Thread(target=_serve, name="gdb-mcp-sse", daemon=True)
+        _mcp_thread = threading.Thread(target=_serve, name="gdb-mcp-http", daemon=True)
         _mcp_thread.start()
         gdb.write("[mcp] Server launched in background.\n")
 

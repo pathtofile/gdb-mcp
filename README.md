@@ -1,6 +1,8 @@
 # GDB MCP Server (FastMCP)
 
-A lightweight MCP server that runs inside GDB. It exposes a single tool, `gdb-command`, which proxies input directly to GDB’s command interpreter and returns the textual output. The server runs over SSE and is started from within GDB via the `mcp-server` command.
+Forked from [jtang613's gdb-mcp server](https://github.com/jtang613/gdb-mcp).
+
+A lightweight MCP server that runs inside GDB. It exposes a single tool, `gdb-command`, which proxies input directly to GDB’s command interpreter and returns the textual output. The server runs over the MCP **Streamable HTTP** transport (2025-03-26 spec) and is started from within GDB via the `mcp-server` command.
 
 ## Features
 - `gdb-command`: pass any GDB command, get back its output.
@@ -8,11 +10,11 @@ A lightweight MCP server that runs inside GDB. It exposes a single tool, `gdb-co
 
 ## Requirements
 - GDB with Python support enabled.
-- Python 3.x and the `fastmcp` library available to GDB’s embedded Python.
+- Python ≥ 3.10 and `fastmcp` ≥ 3.0 available to GDB’s embedded Python.
 
 Check Python support: `gdb -q -ex "python print('ok')" -ex quit`
 
-Install FastMCP: `python3 -m pip install fastmcp`
+Install FastMCP: `python3 -m pip install 'fastmcp>=3.0'`
 If import fails in GDB, ensure `fastmcp` is installed to the same Python environment GDB uses.
 
 ## Quick Start
@@ -20,11 +22,11 @@ If import fails in GDB, ensure `fastmcp` is installed to the same Python environ
 - `gdb -q -ex 'source ./gdb-mcp'`
 - Alternatively, load from within gdb `source ./gdb-mcp`
 
-2) Launch the SSE server from within GDB
+2) Launch the HTTP server from within GDB
 - `mcp-server 127.0.0.1 3333`
 
 3) Connect an MCP client to the server
-- Configure your MCP client to connect to the SSE server at the host/port selected above and call tool `gdb-command`.
+- Configure your MCP client to use the Streamable HTTP transport at `http://127.0.0.1:3333/mcp` (using the host/port you picked) and call tool `gdb-command`.
 
 ### Tool: gdb-command
 - Parameters:
